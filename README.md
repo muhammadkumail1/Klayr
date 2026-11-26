@@ -1,7 +1,22 @@
-# The AI Scientist
+<div align="center">
 
-> **Fulcrum Science × Hack-Nation Hackathon**  
-> Transforms a natural language scientific hypothesis into a complete, operationally realistic experiment plan a real lab can execute — in under 60 seconds.
+# 🔬 The AI Scientist
+
+**Turn a plain-English scientific hypothesis into a lab-ready experiment plan in under 60 seconds.**
+
+Built for the **Fulcrum Science × Hack-Nation Hackathon**
+
+[**▶ Live demo: klayr.vercel.app**](https://klayr.vercel.app)
+
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-8_nodes-1C3C3C?style=flat-square&logo=langchain&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white)
+![React](https://img.shields.io/badge/React_+_TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+
+</div>
 
 ---
 
@@ -30,8 +45,10 @@ The AI Scientist returns a fully structured, publication-ready experiment plan i
 
 ## Architecture
 
+Clean / hexagonal architecture: the domain layer is pure Python, and all I/O sits behind ports.
+
 ```
-src/
+backend/src/
 ├── domain/          ← ZERO framework imports. Pure Python.
 │   ├── entities/    ← Pydantic v2 models
 │   ├── ports/       ← ABC interfaces (ILLMClient, ILitSearch, IExperimentRepo, ICache)
@@ -40,7 +57,7 @@ src/
 │   └── pipeline/    ← LangGraph StateGraph (8 nodes)
 │
 ├── infrastructure/  ← Implements domain ports. Owns all I/O.
-│   ├── llm/         ← Groq Llama 3.3 70B (llama-3.3-70b-versatile)
+│   ├── llm/         ← Groq Llama 3.3 70B (default) or Anthropic Claude, swappable via ILLMClient
 │   ├── search/      ← PubMed + Semantic Scholar + combined dedup
 │   ├── db/          ← PostgreSQL via async SQLAlchemy 2.0
 │   └── cache/       ← Redis
@@ -49,9 +66,8 @@ src/
     ├── routes/      ← POST /api/run, GET /api/plan, POST /api/feedback
     └── dependencies.py  ← Composition root
 
-public/             ← Frontend (vanilla JS + Bootstrap)
-├── index.html       ← Interactive UI
-└── app.js           ← Client-side logic
+backend/public/      ← Lightweight built-in UI (vanilla JS + Bootstrap)
+frontend/            ← Full web app (React + TypeScript + Vite + Tailwind/shadcn), deployed on Vercel
 ```
 
 **The rule:** `domain/` never imports from `infrastructure/` or `api/`. Ever.
@@ -84,42 +100,46 @@ Concurrent PubMed + Semantic Scholar search with DOI-based deduplication. PubMed
 ### 4. Biosafety Intelligence
 Automatically determines BSL level, required PPE, waste disposal protocol, and regulatory flags (IBC, IRB, DEA). This is the feature every real lab scientist needs and no other AI tool provides.
 
-### 6. Interactive Web Frontend
+### 5. Interactive Web Frontend
 No registration required. One-click plan generation with tabbed results, real-time progress, and plan sharing.
 
 ---
 
 ## Quick Start
 
+**Option A: everything in Docker**
+
 ```bash
-cd "C:\Users\Muhammad Kumail\Desktop\PROJECTS\MIT"
-
-# 1. Install dependencies
-pip install -r requirements.txt
-
-# 2. Configure environment
-copy .env.example .env
-# Add your GROQ_API_KEY to .env
-
-# 3. Start infrastructure (Docker required)
-docker-compose up -d postgres redis
-
-# 4. Initialize database
-$env:PYTHONPATH = "src"
-python -c "..."
-
-# 5. Run the server
-$env:PYTHONPATH = "src"
-python -m uvicorn api.main:app --reload --port 8000
+git clone https://github.com/muhammadkumail1/Klayr.git && cd Klayr
+cp .env.example .env              # add your GROQ_API_KEY
+docker-compose up -d --build      # API + PostgreSQL + Redis
 ```
 
-**Open browser:** http://localhost:8000
+**Option B: run the API locally**
+
+```bash
+cp .env.example .env              # add your GROQ_API_KEY
+docker-compose up -d postgres redis
+
+cd backend
+make install                      # pip install -r requirements.txt
+make migrate                      # create database tables
+make dev                          # uvicorn on :8000 (PYTHONPATH=src)
+```
+
+On Windows without `make`: `pip install -r requirements.txt`, then `$env:PYTHONPATH="src"; python -m uvicorn api.main:app --reload --port 8000`.
+
+Open **http://localhost:8000** for the built-in UI. To run the React app:
+
+```bash
+cd frontend && npm install && npm run dev
+```
 
 ---
 
 ## Frontend
 
-A modern, interactive web interface is included at `/public/`. It provides:
+Two UIs ship with the project: the React + TypeScript app in `frontend/` (the live demo), and a zero-build fallback in `backend/public/`. Both provide:
 
 - **Hypothesis Input Form** — Submit your scientific question
 - **Real-Time Progress Tracking** — Watch the AI pipeline execute in real-time via SSE streaming
@@ -129,7 +149,6 @@ A modern, interactive web interface is included at `/public/`. It provides:
 - **Feedback System** — Provide corrections to improve future generations
 - **Download & Share** — Export plans as text or share via URL
 
-The frontend is **vanilla JS + Bootstrap 5** — no build step, pure browser-native.
 
 ---
 
@@ -171,6 +190,8 @@ Liveness probe.
 ## Testing
 
 ```bash
+cd backend
+
 # All tests (domain tests require no running services)
 make test
 
@@ -202,4 +223,6 @@ make test-domain
 - **Redis** — response caching
 - **Pydantic v2** — all data validation
 - **httpx** — async HTTP for literature APIs
-- **Bootstrap 5 + Vanilla JS** — frontend (zero build step)
+- **React 18 + TypeScript + Vite + Tailwind / shadcn-ui**: main frontend (Vercel)
+- **Bootstrap 5 + Vanilla JS**: built-in fallback UI (zero build step)
+- **Docker Compose**: API, PostgreSQL and Redis
